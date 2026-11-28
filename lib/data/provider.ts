@@ -1,3 +1,4 @@
+import type { AlmanacWind } from "./almanac";
 import type { WeatherObs } from "./types";
 import { MockProvider } from "./provider.mock";
 import { PostgresProvider } from "./provider.postgres";
@@ -5,6 +6,7 @@ import { PostgresProvider } from "./provider.postgres";
 export interface WeatherProvider {
   latest(): Promise<WeatherObs>;
   range(from: Date, to: Date): Promise<WeatherObs[]>;
+  almanacWind(): Promise<AlmanacWind>;
 }
 
 export function getProvider(): WeatherProvider {

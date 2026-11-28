@@ -14,12 +14,23 @@ import RainChart from "./charts/RainChart";
 import AnnotationStrip from "./charts/AnnotationStrip";
 import PollenSummary from "./PollenSummary";
 import BurnRestrictionsSummary from "./BurnRestrictionsSummary";
+import AlmanacTab from "./almanac/AlmanacTab";
+import LocalFireScore from "./LocalFireScore";
 import AircraftOverhead from "./AircraftOverhead";
 import type { WeatherObs } from "@/lib/data/types";
+import type { AlmanacWind } from "@/lib/data/almanac";
 import type { ElectricUsageDay } from "@/lib/data/electric-types";
 import { fmt, fmtHighLow, fmtHour, fmtInches, fmtStat, fmtTemp } from "@/lib/utils/format";
 import { dateKeyInTimeZone, getRangeWindow } from "@/lib/utils/dates";
 import { heatIndexF, precipAmountIn, sumPrecipInches, windChillF } from "@/lib/utils/weather";
+import {
+  hoursSinceRain,
+  sameCalendarDayLastYear,
+  waterYearRain,
+  waterYearStart,
+  waterYearTotal,
+  type WaterYearRain
+} from "@/lib/utils/rain";
 
 const WeatherMap = dynamic(() => import("./WeatherMap"), { ssr: false });
 
@@ -108,6 +119,7 @@ export default function Dashboard() {
   const [latest, setLatest] = useState<WeatherObs | null>(null);
   const [series, setSeries] = useState<WeatherObs[]>([]);
   const [rainTotalsSeries, setRainTotalsSeries] = useState<WeatherObs[]>([]);
+  const [waterYear, setWaterYear] = useState<WaterYearRain | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState("today");
   const [rangeLoading, setRangeLoading] = useState(false);
@@ -120,7 +132,7 @@ export default function Dashboard() {
     timeZone?: string | null;
   } | null>(null);
   const [forecastError, setForecastError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"current" | "historical" | "forecasted">("current");
+  const [activeTab, setActiveTab] = useState<"current" | "historical" | "forecasted" | "almanac">("current");
   const [alerts, setAlerts] = useState<any[]>([]);
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const [fireDanger, setFireDanger] = useState<{
@@ -141,6 +153,9 @@ export default function Dashboard() {
   } | null>(null);
   const [burnRestrictionsError, setBurnRestrictionsError] = useState<string | null>(null);
   const [burnRestrictionsLoading, setBurnRestrictionsLoading] = useState(true);
+  const [almanac, setAlmanac] = useState<AlmanacWind | null>(null);
+  const [almanacError, setAlmanacError] = useState<string | null>(null);
+  const [almanacLoading, setAlmanacLoading] = useState(false);
   const [pollen, setPollen] = useState<{ date: any; types: any[] } | null>(null);
   const [pollenError, setPollenError] = useState<string | null>(null);
   const [pollenLoading, setPollenLoading] = useState(true);
@@ -262,21 +277,41 @@ export default function Dashboard() {
   useEffect(() => {
     let cancelled = false;
 
+    async function loadRange(from: Date, to: Date) {
+      const res = await fetch(
+        `/api/range?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) throw new Error(`rain totals error ${res.status}`);
+      const json = (await res.json()) as WeatherObs[];
+      return Array.isArray(json) ? json : [];
+    }
+
     async function loadRainTotals() {
+      const now = new Date();
+      const startOfYear = new Date(now.getFullYear(), 0, 1);
+      const ninetyDaysAgo = new Date(now.getTime() - 89 * 24 * 60 * 60 * 1000);
+      const start = startOfYear < ninetyDaysAgo ? startOfYear : ninetyDaysAgo;
+      const yearStart = waterYearStart(now);
+      const priorDay = sameCalendarDayLastYear(now);
+      const priorStart = waterYearStart(priorDay);
+      const priorEnd = new Date(priorDay.getFullYear(), priorDay.getMonth(), priorDay.getDate(), 23, 59, 59, 999);
+
       try {
-        const now = new Date();
-        const startOfYear = new Date(now.getFullYear(), 0, 1);
-        const ninetyDaysAgo = new Date(now.getTime() - 89 * 24 * 60 * 60 * 1000);
-        const start = startOfYear < ninetyDaysAgo ? startOfYear : ninetyDaysAgo;
-        const res = await fetch(
-          `/api/range?from=${encodeURIComponent(start.toISOString())}&to=${encodeURIComponent(now.toISOString())}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) throw new Error(`rain totals error ${res.status}`);
-        const json = (await res.json()) as WeatherObs[];
-        if (!cancelled) setRainTotalsSeries(json);
-      } catch (e) {
+        const totals = await loadRange(start, now);
+        if (!cancelled) setRainTotalsSeries(totals);
+      } catch {
         if (!cancelled) setRainTotalsSeries([]);
+      }
+
+      try {
+        const [currentYear, priorYear] = await Promise.all([
+          loadRange(yearStart, now),
+          loadRange(priorStart, priorEnd)
+        ]);
+        if (!cancelled) setWaterYear(waterYearRain(currentYear, priorYear, now));
+      } catch {
+        if (!cancelled) setWaterYear({ beforeToday: null, lastYear: null });
       }
     }
 
@@ -287,6 +322,31 @@ export default function Dashboard() {
       clearInterval(id);
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== "almanac" || almanac) return;
+    let cancelled = false;
+
+    async function loadAlmanac() {
+      try {
+        setAlmanacError(null);
+        setAlmanacLoading(true);
+        const res = await fetch("/api/almanac", { cache: "no-store" });
+        if (!res.ok) throw new Error(`almanac error ${res.status}`);
+        const json = (await res.json()) as AlmanacWind;
+        if (!cancelled) setAlmanac(json);
+      } catch (e: any) {
+        if (!cancelled) setAlmanacError(e?.message ?? "Failed to load almanac");
+      } finally {
+        if (!cancelled) setAlmanacLoading(false);
+      }
+    }
+
+    loadAlmanac();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, almanac]);
 
   useEffect(() => {
     let cancelled = false;
@@ -627,6 +687,8 @@ export default function Dashboard() {
 
     return { streak: 0, daysSinceRain };
   })();
+  const sinceRain =
+    latest?.time && rainTotalsSeries.length ? hoursSinceRain(rainTotalsSeries, new Date(latest.time)) : undefined;
   const todaySolarTotal = useMemo(() => {
     const points = todaySeries
       .map((d) => ({ time: new Date(d.time).getTime(), value: d.solarradiation }))
@@ -825,6 +887,13 @@ export default function Dashboard() {
           >
             Historical
           </button>
+          <button
+            type="button"
+            className={`tabButton ${activeTab === "almanac" ? "tabButtonActive" : ""}`}
+            onClick={() => setActiveTab("almanac")}
+          >
+            Almanac
+          </button>
         </div>
         <button type="button" className="annotateButton" onClick={openAnnotationModal} aria-label="Annotate">
           <span aria-hidden="true">✎</span>
@@ -1016,6 +1085,12 @@ export default function Dashboard() {
                     />
                   </div>
                   <div className="envPanel envPanelFire">
+                    <LocalFireScore
+                      tempF={latest?.tempf}
+                      humidity={latest?.humidity}
+                      windMph={latest?.windspeedmph}
+                      hoursSinceRain={sinceRain}
+                    />
                     <div className="fireDangerHeader">
                       <a
                         href={
@@ -1153,6 +1228,12 @@ export default function Dashboard() {
                             : rainDayStats.streak > 0
                               ? `Rainy Day Streak: ${rainDayStats.streak} ${rainDayStats.streak === 1 ? "day" : "days"}`
                               : `Days Since Rain: ${rainDayStats.daysSinceRain} ${rainDayStats.daysSinceRain === 1 ? "day" : "days"}`}
+                        </div>
+                        <div className="kpiMeta">
+                          Water Year: {fmtInches(waterYearTotal(waterYear?.beforeToday ?? null, latest?.dailyrainin))}
+                        </div>
+                        <div className="kpiMeta">
+                          Last year to date: {fmtInches(waterYear?.lastYear ?? null)}
                         </div>
                       </div>
                       <Sparkline values={todaySeries.map((d) => d.dailyrainin ?? null)} />
@@ -1524,6 +1605,8 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {activeTab === "almanac" && <AlmanacTab data={almanac} loading={almanacLoading} error={almanacError} />}
     </>
   );
 }

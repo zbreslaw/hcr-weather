@@ -1,5 +1,7 @@
+import { stationTimeZone, WIND_DIRS, type AlmanacWind, type WindDir, type WindHeatCell, type WindRoseBin } from "./almanac";
 import type { WeatherObs } from "./types";
 import type { WeatherProvider } from "./provider";
+import { growingSeasons, type DailyTemp } from "../utils/season";
 import { Pool } from "pg";
 
 const pool = new Pool({
@@ -86,6 +88,125 @@ export class PostgresProvider implements WeatherProvider {
     `;
     const { rows } = await pool.query(q, [from.toISOString(), to.toISOString()]);
     return rows.map(rowToObs);
+  }
+
+  async almanacWind(): Promise<AlmanacWind> {
+    const timeZone = stationTimeZone();
+    const [span, calm, rose, heatmap, dailyTemps, freezingHours] = await Promise.all([
+      pool.query(
+        `select min(bucket) as first, max(bucket) as last
+         from observations_1h
+         where windspeedmph_avg is not null`
+      ),
+      pool.query(
+        `select count(*)::int as hours
+         from observations_1h
+         where windspeedmph_avg is not null and windspeedmph_avg < 1`
+      ),
+      pool.query(
+        `with hours as (
+           select
+             windspeedmph_avg as speed,
+             case
+               when winddir_sin_avg is null or winddir_cos_avg is null then null
+               else mod((degrees(atan2(winddir_sin_avg, winddir_cos_avg)) + 360.0)::numeric, 360)
+             end as dir
+           from observations_1h
+           where windspeedmph_avg is not null and windspeedmph_avg >= 1
+         ),
+         binned as (
+           select
+             case
+               when dir is null then null
+               when dir >= 337.5 or dir < 22.5 then 'N'
+               when dir < 67.5 then 'NE'
+               when dir < 112.5 then 'E'
+               when dir < 157.5 then 'SE'
+               when dir < 202.5 then 'S'
+               when dir < 247.5 then 'SW'
+               when dir < 292.5 then 'W'
+               else 'NW'
+             end as dir,
+             speed
+           from hours
+         )
+         select dir, count(*)::int as hours, round(avg(speed)::numeric, 2) as avg_mph
+         from binned
+         where dir is not null
+         group by dir`
+      ),
+      pool.query(
+        `select
+           extract(month from bucket at time zone $1)::int as month,
+           extract(hour from bucket at time zone $1)::int as hour,
+           round(avg(windspeedmph_avg)::numeric, 2) as avg_mph,
+           count(*)::int as hours
+         from observations_1h
+         where windspeedmph_avg is not null
+         group by 1, 2
+         order by 1, 2`,
+        [timeZone]
+      ),
+      pool.query(
+        `select
+           to_char((bucket at time zone $1)::date, 'YYYY-MM-DD') as day,
+           min(tempf_min)::float8 as tmin,
+           max(tempf_max)::float8 as tmax
+         from observations_1h
+         where tempf_min is not null and tempf_max is not null
+         group by 1
+         order by 1`,
+        [timeZone]
+      ),
+      pool.query(
+        `select
+           extract(year from bucket at time zone $1)::int as year,
+           count(*) filter (where tempf_min <= 32)::int as freezing_hours
+         from observations_1h
+         where tempf_min is not null
+         group by 1`,
+        [timeZone]
+      )
+    ]);
+
+    const first = span.rows[0]?.first ? new Date(span.rows[0].first) : null;
+    const last = span.rows[0]?.last ? new Date(span.rows[0].last) : null;
+    const byDir = new Map<string, WindRoseBin>();
+    for (const row of rose.rows) {
+      if (!WIND_DIRS.includes(row.dir)) continue;
+      byDir.set(row.dir, {
+        dir: row.dir as WindDir,
+        hours: Number(row.hours),
+        avgMph: Number(row.avg_mph)
+      });
+    }
+
+    const days: DailyTemp[] = dailyTemps.rows.map((row) => ({
+      day: String(row.day),
+      tmin: Number(row.tmin),
+      tmax: Number(row.tmax)
+    }));
+    const hoursByYear = new Map<number, number>();
+    for (const row of freezingHours.rows) {
+      hoursByYear.set(Number(row.year), Number(row.freezing_hours));
+    }
+
+    return {
+      from: first && !Number.isNaN(first.getTime()) ? first.toISOString() : null,
+      to: last && !Number.isNaN(last.getTime()) ? last.toISOString() : null,
+      timeZone,
+      calmHours: Number(calm.rows[0]?.hours ?? 0),
+      rose: WIND_DIRS.map((dir) => byDir.get(dir) ?? { dir, hours: 0, avgMph: 0 }),
+      heatmap: heatmap.rows.map(
+        (row): WindHeatCell => ({
+          month: Number(row.month),
+          hour: Number(row.hour),
+          avgMph: Number(row.avg_mph),
+          hours: Number(row.hours)
+        })
+      ),
+      seasons: growingSeasons(days, hoursByYear)
+    };
   }
 }
 

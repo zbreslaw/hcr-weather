@@ -1,3 +1,4 @@
+import { WIND_DIRS, type AlmanacWind } from "./almanac";
 import type { WeatherObs } from "./types";
 import type { WeatherProvider } from "./provider";
 
@@ -34,5 +35,48 @@ export class MockProvider implements WeatherProvider {
       });
     }
     return points;
+  }
+
+  async almanacWind(): Promise<AlmanacWind> {
+    const rose = WIND_DIRS.map((dir, index) => ({
+      dir,
+      hours: [80, 60, 40, 160, 140, 70, 20, 30][index] ?? 0,
+      avgMph: [2.4, 2.1, 2.0, 2.7, 2.8, 3.1, 2.9, 2.6][index] ?? 0
+    }));
+    const heatmap = [];
+    for (let month = 1; month <= 12; month += 1) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        const afternoon = Math.exp(-((hour - 14) ** 2) / 18);
+        heatmap.push({
+          month,
+          hour,
+          avgMph: Math.round((0.4 + afternoon * (1.5 + month / 12)) * 100) / 100,
+          hours: month === 12 ? 6 : 30
+        });
+      }
+    }
+    return {
+      from: new Date(2025, 11, 26).toISOString(),
+      to: new Date().toISOString(),
+      timeZone: "America/Los_Angeles",
+      calmHours: 4000,
+      rose,
+      heatmap,
+      seasons: [
+        {
+          year: 2026,
+          lastSpringFrost: "2026-04-17",
+          lastSpringMinF: 29.3,
+          firstFallFrost: "2026-10-12",
+          firstFallMinF: 31.1,
+          frostFreeDays: 178,
+          growingDegreeDays: 2247,
+          degreeDayBaseF: 50,
+          freezeNights: 34,
+          freezingHours: 285,
+          inProgress: false
+        }
+      ]
+    };
   }
 }

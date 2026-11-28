@@ -636,6 +636,188 @@ body.modalOpen {
   line-height: 1.4;
 }
 
+.localFireScore {
+  display: grid;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.localFireScoreRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.localFireScoreLabel {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.localFireScoreValue {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.localFireScoreValue--low {
+  color: #4ade80;
+}
+
+.localFireScoreValue--moderate {
+  color: #facc15;
+}
+
+.localFireScoreValue--high {
+  color: #fb923c;
+}
+
+.localFireScoreValue--extreme {
+  color: #f87171;
+}
+
+.localFireScoreDetail {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.seasonList {
+  display: grid;
+  gap: 16px;
+}
+
+.seasonYearTitle {
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+
+.seasonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 14px 18px;
+}
+
+.seasonValue {
+  font-size: 18px;
+  font-weight: 650;
+  margin-top: 2px;
+}
+
+.seasonNote {
+  line-height: 1.4;
+}
+
+.windRoseLayout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(160px, 240px);
+  gap: 16px;
+  align-items: center;
+  justify-content: start;
+}
+
+.windRose {
+  width: min(100%, 280px);
+  height: auto;
+  display: block;
+}
+
+.windRoseCalm,
+.windRoseCalmLabel,
+.windRoseDir {
+  fill: var(--text);
+  font-size: 11px;
+}
+
+.windRoseCalmLabel,
+.windRoseDir {
+  fill: var(--muted);
+}
+
+.windRoseList {
+  display: grid;
+  gap: 6px;
+}
+
+.windRoseRow {
+  display: grid;
+  grid-template-columns: 2.5rem 3rem 1fr;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.windRoseRowDir {
+  font-weight: 650;
+}
+
+.windHeatmapBlock {
+  display: grid;
+  gap: 8px;
+}
+
+.windHeatmapWrap {
+  overflow-x: auto;
+}
+
+.windHeatmap {
+  border-collapse: separate;
+  border-spacing: 2px;
+  min-width: 640px;
+  width: 100%;
+}
+
+.windHeatmap caption {
+  caption-side: bottom;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  padding-top: 8px;
+}
+
+.windHeatmap th {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 400;
+  text-align: center;
+  padding: 0;
+}
+
+.windHeatmap th[scope="row"] {
+  text-align: left;
+  padding-right: 6px;
+  width: 2rem;
+}
+
+.windHeatmap td {
+  height: 16px;
+  min-width: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 2px;
+  padding: 0;
+}
+
+.windHeatmapLegend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.windHeatmapScale {
+  width: 120px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(96, 165, 250, 0.12), rgba(96, 165, 250, 1));
+}
+
+@media (max-width: 700px) {
+  .windRoseLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
 .aircraftOverheadBody {
   display: grid;
   gap: 10px;
