@@ -2,10 +2,13 @@
   "name": "weather-site",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck",
     "start": "next start",
@@ -13,24 +16,24 @@
     "ingest:electric": "node scripts/ingest-electric-usage.mjs"
   },
   "dependencies": {
-    "dotenv": "^17.2.3",
+    "dotenv": "^18.0.10",
     "leaflet": "^1.9.4",
-    "next": "^14.2.5",
-    "pg": "^8.11.5",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-leaflet": "^4.2.1",
-    "recharts": "^2.12.7",
-    "suncalc": "^1.9.0"
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0",
+    "recharts": "^3.11.2",
+    "suncalc": "^2.1.4"
   },
   "devDependencies": {
-    "@types/leaflet": "1.9.12",
-    "@types/node": "25.0.3",
-    "@types/pg": "8.11.10",
-    "@types/react": "19.2.7",
-    "@types/suncalc": "^1.9.2",
-    "eslint": "8.57.0",
-    "eslint-config-next": "14.2.5",
-    "typescript": "5.4.5"
+    "@types/leaflet": "1.9.23",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "eslint": "10.16.0",
+    "eslint-config-next": "16.4.6",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }

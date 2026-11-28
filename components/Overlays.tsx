@@ -1,6 +1,6 @@
 "use client";
 
-import SunCalc from "suncalc";
+import { getMoonIllumination, getMoonPosition, getPosition, getTimes } from "suncalc";
 import type { WeatherObs } from "@/lib/data/types";
 import { useMounted } from "@/lib/hooks/useMounted";
 import { fmt } from "@/lib/utils/format";
@@ -54,15 +54,15 @@ export default function Overlays({ latest, series, stationLat, stationLon, timeZ
   const sunMoon = (() => {
     if (!now) return null;
 
-    const sun = SunCalc.getPosition(now, stationLat, stationLon);
-    const moon = SunCalc.getMoonPosition(now, stationLat, stationLon);
-    const moonIllum = SunCalc.getMoonIllumination(now);
-    const sunTimes = SunCalc.getTimes(now, stationLat, stationLon);
+    const sun = getPosition(now, stationLat, stationLon);
+    const moon = getMoonPosition(now, stationLat, stationLon);
+    const moonIllum = getMoonIllumination(now);
+    const sunTimes = getTimes(now, stationLat, stationLon);
 
-    const sunAz = (sun.azimuth * 180) / Math.PI + 180;
-    const sunAlt = (sun.altitude * 180) / Math.PI;
-    const moonAz = (moon.azimuth * 180) / Math.PI + 180;
-    const moonAlt = (moon.altitude * 180) / Math.PI;
+    const sunAz = sun.azimuth;
+    const sunAlt = sun.altitude;
+    const moonAz = moon.azimuth;
+    const moonAlt = moon.altitude;
     const moonDistanceKm = Number.isFinite(moon.distance) ? moon.distance : null;
     const moonDistanceMiles = moonDistanceKm == null ? null : moonDistanceKm * 0.621371;
     const moonDistanceLabel =
@@ -93,7 +93,7 @@ export default function Overlays({ latest, series, stationLat, stationLon, timeZ
     let nextFullMoon: Date | null = null;
     let bestDelta = Infinity;
     for (let t = startMs; t <= endMs; t += stepMs) {
-      const phase = SunCalc.getMoonIllumination(new Date(t)).phase;
+      const phase = getMoonIllumination(new Date(t)).phase;
       const delta = Math.abs(phase - 0.5);
       if (delta < bestDelta) {
         bestDelta = delta;
@@ -102,7 +102,9 @@ export default function Overlays({ latest, series, stationLat, stationLon, timeZ
       if (bestDelta < 0.0005) break;
     }
 
-    const dayLengthMs = sunTimes.sunset.getTime() - sunTimes.sunrise.getTime();
+    const sunrise = sunTimes.sunrise;
+    const sunset = sunTimes.sunset;
+    const dayLengthMs = sunrise && sunset ? sunset.getTime() - sunrise.getTime() : Number.NaN;
 
     return {
       sunAz,
@@ -114,8 +116,8 @@ export default function Overlays({ latest, series, stationLat, stationLon, timeZ
       moonIllumPct,
       moonPhaseLabel: moonPhaseName(moonIllum.phase),
       fullMoonLabel: nextFullMoon ? formatStationDate(nextFullMoon, displayTimeZone) : "—",
-      sunriseLabel: formatStationTime(sunTimes.sunrise, displayTimeZone),
-      sunsetLabel: formatStationTime(sunTimes.sunset, displayTimeZone),
+      sunriseLabel: sunrise ? formatStationTime(sunrise, displayTimeZone) : "—",
+      sunsetLabel: sunset ? formatStationTime(sunset, displayTimeZone) : "—",
       solarNoonLabel: formatStationTime(sunTimes.solarNoon, displayTimeZone),
       dayLengthLabel:
         Number.isFinite(dayLengthMs) && dayLengthMs > 0

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import TempDewChart from "./charts/TempDewChart";
 import ElectricUsageChart from "./charts/ElectricUsageChart";
 import PressureChart from "./charts/PressureChart";
@@ -22,6 +22,14 @@ import { dateKeyInTimeZone, getRangeWindow } from "@/lib/utils/dates";
 import { heatIndexF, precipAmountIn, sumPrecipInches, windChillF } from "@/lib/utils/weather";
 
 const WeatherMap = dynamic(() => import("./WeatherMap"), { ssr: false });
+
+function subscribeToNothing() {
+  return () => {};
+}
+
+function readTodayKey() {
+  return new Date().toDateString();
+}
 
 const ANNOTATION_EVENTS = [
   "Snow",
@@ -574,15 +582,12 @@ export default function Dashboard() {
 
     return groups;
   }, [forecast]);
-  const [todayKeyLocal, setTodayKeyLocal] = useState<string | null>(null);
-  useEffect(() => {
-    setTodayKeyLocal(new Date().toDateString());
-  }, []);
+  const todayKeyLocal = useSyncExternalStore(subscribeToNothing, readTodayKey, () => null);
   const todaySeries = useMemo(
     () => (todayKeyLocal ? series.filter((d) => new Date(d.time).toDateString() === todayKeyLocal) : []),
     [series, todayKeyLocal]
   );
-  const rainDayStats = useMemo(() => {
+  const rainDayStats = (() => {
     if (!rainTotalsSeries.length) return null;
     const maxByDay = new Map<string, number>();
     for (const entry of rainTotalsSeries) {
@@ -621,7 +626,7 @@ export default function Dashboard() {
     }
 
     return { streak: 0, daysSinceRain };
-  }, [rainTotalsSeries, latest?.time]);
+  })();
   const todaySolarTotal = useMemo(() => {
     const points = todaySeries
       .map((d) => ({ time: new Date(d.time).getTime(), value: d.solarradiation }))
@@ -670,12 +675,14 @@ export default function Dashboard() {
     if (windChill != null) return { value: windChill, label: "Wind Chill" };
     return null;
   }, [latest?.tempf, latest?.windspeedmph, latest?.humidity]);
-  const isLatestStale = useMemo(() => {
+  const isLatestStale = (() => {
     if (!latest?.time) return false;
     const latestTime = new Date(latest.time).getTime();
     if (!Number.isFinite(latestTime)) return false;
+    // Age is measured against the clock and refreshes when observations poll.
+    // eslint-disable-next-line react-hooks/purity
     return Date.now() - latestTime > 5 * 60 * 1000;
-  }, [latest?.time]);
+  })();
 
   function openAnnotationModal() {
     setAnnotationError(null);

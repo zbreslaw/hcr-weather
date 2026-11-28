@@ -31,7 +31,7 @@ function withinRateLimit(key: string) {
   return true;
 }
 
-export async function DELETE(req: Request, context: { params: { id: string } }) {
+export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
   const pin = process.env.ANNOTATION_PIN;
   if (!pin) {
     return NextResponse.json({ error: "Missing server PIN" }, { status: 500 });
@@ -42,7 +42,8 @@ export async function DELETE(req: Request, context: { params: { id: string } }) 
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
-  const id = Number(context.params.id);
+  const { id: idParam } = await context.params;
+  const id = Number(idParam);
   if (!Number.isFinite(id)) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
