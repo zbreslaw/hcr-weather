@@ -324,7 +324,8 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (activeTab !== "almanac" || almanac) return;
+    if (activeTab !== "almanac") return;
+    if (almanac?.facts && almanac.months && almanac.tempHeatmap) return;
     let cancelled = false;
 
     async function loadAlmanac() {

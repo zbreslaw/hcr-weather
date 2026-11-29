@@ -1,6 +1,8 @@
-import { stationTimeZone, WIND_DIRS, type AlmanacWind, type WindDir, type WindHeatCell, type WindRoseBin } from "./almanac";
+import { stationTimeZone, WIND_DIRS, type AlmanacWind, type TempHeatCell, type WindDir, type WindHeatCell, type WindRoseBin } from "./almanac";
 import type { WeatherObs } from "./types";
 import type { WeatherProvider } from "./provider";
+import { monthSummaries, yearFacts, type AlmanacDay } from "../utils/almanac-year";
+import { chillSeasons, type ChillHourRow } from "../utils/chill";
 import { growingSeasons, type DailyTemp } from "../utils/season";
 import { Pool } from "pg";
 
@@ -92,7 +94,7 @@ export class PostgresProvider implements WeatherProvider {
 
   async almanacWind(): Promise<AlmanacWind> {
     const timeZone = stationTimeZone();
-    const [span, calm, rose, heatmap, dailyTemps, freezingHours] = await Promise.all([
+    const [span, calm, rose, heatmap, dailyTemps, freezingHours, chillHours, tempHeatmap] = await Promise.all([
       pool.query(
         `select min(bucket) as first, max(bucket) as last
          from observations_1h
@@ -151,9 +153,9 @@ export class PostgresProvider implements WeatherProvider {
         `select
            to_char((bucket at time zone $1)::date, 'YYYY-MM-DD') as day,
            min(tempf_min)::float8 as tmin,
-           max(tempf_max)::float8 as tmax
+           max(tempf_max)::float8 as tmax,
+           max(dailyrainin_max)::float8 as rain
          from observations_1h
-         where tempf_min is not null and tempf_max is not null
          group by 1
          order by 1`,
         [timeZone]
@@ -165,6 +167,38 @@ export class PostgresProvider implements WeatherProvider {
          from observations_1h
          where tempf_min is not null
          group by 1`,
+        [timeZone]
+      ),
+      pool.query(
+        `with hours as (
+           select (bucket at time zone $1) as local_time, tempf_avg
+           from observations_1h
+           where tempf_avg is not null
+         )
+         select
+           case
+             when extract(month from local_time)::int >= 11 then extract(year from local_time)::int + 1
+             else extract(year from local_time)::int
+           end as winter_ending,
+           count(*) filter (where tempf_avg > 32 and tempf_avg <= 45)::int as chill_hours,
+           to_char(min(local_time)::date, 'YYYY-MM-DD') as first_day,
+           to_char(max(local_time)::date, 'YYYY-MM-DD') as last_day
+         from hours
+         where extract(month from local_time)::int in (11, 12, 1, 2)
+         group by 1
+         order by 1 desc`,
+        [timeZone]
+      ),
+      pool.query(
+        `select
+           extract(month from bucket at time zone $1)::int as month,
+           extract(hour from bucket at time zone $1)::int as hour,
+           round(avg(tempf_avg)::numeric, 2) as avg_f,
+           count(*)::int as hours
+         from observations_1h
+         where tempf_avg is not null
+         group by 1, 2
+         order by 1, 2`,
         [timeZone]
       )
     ]);
@@ -181,15 +215,26 @@ export class PostgresProvider implements WeatherProvider {
       });
     }
 
-    const days: DailyTemp[] = dailyTemps.rows.map((row) => ({
+    const days: AlmanacDay[] = dailyTemps.rows.map((row) => ({
       day: String(row.day),
-      tmin: Number(row.tmin),
-      tmax: Number(row.tmax)
+      tmin: finiteNumber(row.tmin),
+      tmax: finiteNumber(row.tmax),
+      rain: finiteNumber(row.rain)
     }));
+    const tempDays: DailyTemp[] = days.flatMap((day) =>
+      day.tmin == null || day.tmax == null ? [] : [{ day: day.day, tmin: day.tmin, tmax: day.tmax }]
+    );
     const hoursByYear = new Map<number, number>();
     for (const row of freezingHours.rows) {
       hoursByYear.set(Number(row.year), Number(row.freezing_hours));
     }
+    const chillRows: ChillHourRow[] = chillHours.rows.map((row) => ({
+      winterEnding: Number(row.winter_ending),
+      chillHours: Number(row.chill_hours),
+      firstDay: String(row.first_day),
+      lastDay: String(row.last_day)
+    }));
+    const recordEnd = days.length ? days[days.length - 1].day : null;
 
     return {
       from: first && !Number.isNaN(first.getTime()) ? first.toISOString() : null,
@@ -205,9 +250,26 @@ export class PostgresProvider implements WeatherProvider {
           hours: Number(row.hours)
         })
       ),
-      seasons: growingSeasons(days, hoursByYear)
+      tempHeatmap: tempHeatmap.rows.map(
+        (row): TempHeatCell => ({
+          month: Number(row.month),
+          hour: Number(row.hour),
+          avgF: Number(row.avg_f),
+          hours: Number(row.hours)
+        })
+      ),
+      seasons: growingSeasons(tempDays, hoursByYear),
+      chill: chillSeasons(chillRows, recordEnd),
+      months: monthSummaries(days),
+      facts: yearFacts(days)
     };
   }
+}
+
+function finiteNumber(value: unknown): number | null {
+  if (value == null) return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
 function rowToObs(r: any): WeatherObs {

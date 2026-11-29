@@ -692,10 +692,23 @@ body.modalOpen {
   margin-bottom: 10px;
 }
 
+.seasonDates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin-bottom: 14px;
+}
+
 .seasonGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: 14px 18px;
+}
+
+@media (max-width: 800px) {
+  .seasonDates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .seasonValue {
@@ -706,6 +719,53 @@ body.modalOpen {
 
 .seasonNote {
   line-height: 1.4;
+}
+
+.almanacTableWrap {
+  overflow-x: auto;
+}
+
+.almanacTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.almanacTable caption {
+  caption-side: bottom;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  padding-top: 8px;
+}
+
+.almanacTable th,
+.almanacTable td {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.almanacTable th {
+  color: var(--muted);
+}
+
+.almanacTable th[scope="row"] {
+  color: var(--text);
+  text-align: left;
+}
+
+.almanacTable .num {
+  text-align: right;
+}
+
+.tempHeatmapScale {
+  width: 120px;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7dd3fc, #fde68a, #fb923c);
 }
 
 .windRoseLayout {

@@ -1,3 +1,12 @@
+const CALENDAR_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Format a `YYYY-MM-DD` calendar date without parsing it as a UTC instant. */
+export function formatCalendarDay(iso: string, withYear = false) {
+  const [year, month, day] = iso.split("-").map(Number);
+  const label = `${CALENDAR_MONTHS[month - 1]} ${day}`;
+  return withYear ? `${label}, ${year}` : label;
+}
+
 export function fmt(n: number | null | undefined, suffix = "") {
   if (n === null || n === undefined || Number.isNaN(n)) return "—";
   return `${Math.round(n * 10) / 10}${suffix}`;

@@ -33,11 +33,6 @@ export default function WindHeatmap({ cells, timeZone }: Props) {
     <div className="windHeatmapBlock">
       <div className="windHeatmapWrap">
         <table className="windHeatmap">
-          <caption>
-            Average wind speed for each hour of the day, in {timeZone.replaceAll("_", " ")}. Darker blue is a stronger
-            average, including calm hours.
-            {notes.length ? ` ${notes.join(". ")}.` : ""}
-          </caption>
           <thead>
             <tr>
               <th scope="col" />
@@ -81,6 +76,11 @@ export default function WindHeatmap({ cells, timeZone }: Props) {
         <span>0</span>
         <span className="windHeatmapScale" aria-hidden="true" />
         <span>{max > 0 ? fmt(max, " mph") : "—"}</span>
+      </div>
+      <div className="muted seasonNote">
+        Average wind speed for each hour of the day, in {timeZone.replaceAll("_", " ")}. Darker blue is a stronger
+        average, including calm hours.
+        {notes.length ? ` ${notes.join(". ")}.` : ""}
       </div>
     </div>
   );

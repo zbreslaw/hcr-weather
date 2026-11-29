@@ -1,4 +1,5 @@
 export const FREEZE_F = 32;
+export const HARD_FREEZE_F = 28;
 export const DEGREE_DAY_BASE_F = 50;
 
 export type DailyTemp = {
@@ -11,14 +12,19 @@ export type GrowingSeason = {
   year: number;
   lastSpringFrost: string | null;
   lastSpringMinF: number | null;
+  lastSpringHardFreeze: string | null;
+  lastSpringHardMinF: number | null;
   firstFallFrost: string | null;
   firstFallMinF: number | null;
+  firstFallHardFreeze: string | null;
+  firstFallHardMinF: number | null;
   frostFreeDays: number | null;
   growingDegreeDays: number | null;
   degreeDayBaseF: number;
   freezeNights: number;
   freezingHours: number;
   inProgress: boolean;
+  yearComplete: boolean;
 };
 
 function daysBetween(start: string, end: string) {
@@ -42,6 +48,7 @@ export function growingSeasons(days: DailyTemp[], freezingHoursByYear: Map<numbe
     byYear.set(year, list);
   }
 
+  const recordEnd = days.reduce((latest, day) => (day.day > latest ? day.day : latest), "");
   const seasons: GrowingSeason[] = [];
   for (const year of [...byYear.keys()].sort((a, b) => b - a)) {
     const yearDays = byYear.get(year) ?? [];
@@ -54,8 +61,12 @@ export function growingSeasons(days: DailyTemp[], freezingHoursByYear: Map<numbe
     const springEnd = `${year}-07-01`;
     const springFreezes = yearDays.filter((day) => day.day <= springEnd && day.tmin <= FREEZE_F);
     const fallFreezes = yearDays.filter((day) => day.day > springEnd && day.tmin <= FREEZE_F);
+    const springHard = yearDays.filter((day) => day.day <= springEnd && day.tmin <= HARD_FREEZE_F);
+    const fallHard = yearDays.filter((day) => day.day > springEnd && day.tmin <= HARD_FREEZE_F);
     const lastSpring = springFreezes.length ? springFreezes[springFreezes.length - 1] : null;
     const firstFall = fallFreezes[0] ?? null;
+    const lastSpringHard = springHard.length ? springHard[springHard.length - 1] : null;
+    const firstFallHard = fallHard[0] ?? null;
     const latest = yearDays[yearDays.length - 1];
     const inProgress = firstFall == null;
 
@@ -75,14 +86,19 @@ export function growingSeasons(days: DailyTemp[], freezingHoursByYear: Map<numbe
       year,
       lastSpringFrost: lastSpring?.day ?? null,
       lastSpringMinF: lastSpring?.tmin ?? null,
+      lastSpringHardFreeze: lastSpringHard?.day ?? null,
+      lastSpringHardMinF: lastSpringHard?.tmin ?? null,
       firstFallFrost: firstFall?.day ?? null,
       firstFallMinF: firstFall?.tmin ?? null,
+      firstFallHardFreeze: firstFallHard?.day ?? null,
+      firstFallHardMinF: firstFallHard?.tmin ?? null,
       frostFreeDays: lastSpring && firstFall ? daysBetween(lastSpring.day, firstFall.day) : null,
       growingDegreeDays,
       degreeDayBaseF: DEGREE_DAY_BASE_F,
       freezeNights: yearDays.filter((day) => day.tmin <= FREEZE_F).length,
       freezingHours: freezingHoursByYear.get(year) ?? 0,
-      inProgress
+      inProgress,
+      yearComplete: recordEnd >= `${year}-12-31`
     });
   }
 

@@ -72,11 +72,51 @@ export class MockProvider implements WeatherProvider {
           frostFreeDays: 178,
           growingDegreeDays: 2247,
           degreeDayBaseF: 50,
+          lastSpringHardFreeze: "2026-03-22",
+          lastSpringHardMinF: 26.1,
+          firstFallHardFreeze: "2026-11-08",
+          firstFallHardMinF: 27.4,
           freezeNights: 34,
           freezingHours: 285,
+          inProgress: false,
+          yearComplete: false
+        }
+      ],
+      chill: [
+        {
+          winterEnding: 2027,
+          chillHours: 280,
+          from: "2026-11-01",
+          to: "2026-11-28",
+          partial: false,
+          inProgress: true
+        },
+        {
+          winterEnding: 2026,
+          chillHours: 980,
+          from: "2025-12-25",
+          to: "2026-02-28",
+          partial: true,
           inProgress: false
         }
-      ]
+      ],
+      months: [
+        { year: 2025, month: 12, days: 7, avgLowF: 36.2, avgHighF: 48.1, rainIn: 1.2 },
+        { year: 2026, month: 1, days: 31, avgLowF: 35.4, avgHighF: 47.8, rainIn: 6.4 }
+      ],
+      facts: {
+        thresholds: [{ year: 2026, f70: "2026-05-02", f80: "2026-06-18", f90: null }],
+        hottest: { day: "2026-08-14", value: 96.4 },
+        coldest: { day: "2025-12-26", value: 27.9 },
+        wettest: { day: "2026-01-08", value: 1.42 },
+        longestDrySpell: { days: 24, from: "2026-07-20", to: "2026-08-12" }
+      },
+      tempHeatmap: heatmap.map((cell) => ({
+        month: cell.month,
+        hour: cell.hour,
+        avgF: Math.round((42 + cell.hour / 3 + cell.month) * 10) / 10,
+        hours: cell.hours
+      }))
     };
   }
 }

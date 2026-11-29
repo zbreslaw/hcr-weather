@@ -1,3 +1,5 @@
+import type { ChillSeason } from "../utils/chill";
+import type { MonthSummary, YearFacts } from "../utils/almanac-year";
 import type { GrowingSeason } from "../utils/season";
 
 export const WIND_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
@@ -17,7 +19,16 @@ export type WindHeatCell = {
   hours: number;
 };
 
+export type TempHeatCell = {
+  month: number;
+  hour: number;
+  avgF: number;
+  hours: number;
+};
+
 export type { GrowingSeason } from "../utils/season";
+export type { ChillSeason } from "../utils/chill";
+export type { MonthSummary, YearFacts } from "../utils/almanac-year";
 
 export type AlmanacWind = {
   from: string | null;
@@ -26,7 +37,11 @@ export type AlmanacWind = {
   calmHours: number;
   rose: WindRoseBin[];
   heatmap: WindHeatCell[];
+  tempHeatmap: TempHeatCell[];
   seasons: GrowingSeason[];
+  chill: ChillSeason[];
+  months: MonthSummary[];
+  facts: YearFacts;
 };
 
 export function stationTimeZone() {
